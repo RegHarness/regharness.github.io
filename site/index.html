@@ -9,7 +9,7 @@
 <meta property="og:description" content="Regulating what Code-as-Policy agents keep, from steps to skills.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://regharness.github.io/">
-<meta property="og:image" content="https://regharness.github.io/assets/social/regharness-card.jpg">
+<meta property="og:image" content="https://regharness.github.io/assets/social/regharness-card-v3.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <title>RegHarness · Project page</title>
 <script>
@@ -53,6 +53,8 @@ try {
 <div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 8px 4px; align-items: center">
 <span style="color: var(--media-muted); font-size: 14px; margin-right: 4px">RegHarness step ledger</span>
 <span class="contents" data-ui="ledger"></span>
+<span class="ledger-detail" data-ui="ledger-summary"></span>
+<span class="ledger-detail ledger-legend" data-ui="ledger-legend"></span>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 10px 16px; padding: 8px 8px 6px; align-items: center; justify-content: space-between">
 <span style="color: var(--media-muted); font-size: 14px" data-ui="task"></span>
@@ -195,7 +197,7 @@ same task, same start
 <div style="background: var(--media-bg); color: var(--media-fg); border-radius: 36px; padding: 44px 40px">
 <div class="h" style="font-size: 26px; line-height: 1; color: var(--media-acc); text-align: center">on video</div>
 <h2 class="s" style="margin: 6px 0 0; font-size: 46px; line-height: 1.08; text-align: center; color: var(--media-head)">Same task, <em>same</em> initial state</h2>
-<p style="margin: 14px auto 0; max-width: 620px; text-align: center; color: var(--media-muted)">RATs on the left, RegHarness on the right, from the same initial state. Scroll sideways for more.</p>
+<p data-ui="gallery-note" aria-live="polite" style="margin: 14px auto 0; max-width: 620px; text-align: center; color: var(--media-muted)"></p>
 <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; justify-content: center" data-ui="filters"></div>
 <div tabindex="0" aria-label="Rollout videos" style="display: flex; gap: 20px; margin-top: 26px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 10px" data-ui="gallery"></div>
 <div class="gallery-nav"><button data-ui="previous-clip" aria-label="Previous video tile">← Previous</button><button data-ui="next-clip" aria-label="Next video tile">Next →</button></div>
