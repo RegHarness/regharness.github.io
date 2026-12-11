@@ -272,7 +272,10 @@ function showStage(data) {
       badge.append(mark, " " + outcome);
       const video = videoFor(take.file, item.task + " · " + take.caption, true);
       const size = clipSizes[take.file];
-      video.style.aspectRatio = "auto " + (size ? size.width + " / " + size.height : "25 / 16");
+      video.style.aspectRatio = size ? size.width + " / " + size.height : "25 / 16";
+      if (!size) video.addEventListener("loadedmetadata", () => {
+        if (video.videoHeight) video.style.aspectRatio = video.videoWidth + " / " + video.videoHeight;
+      }, {once: true});
       frame.append(video, badge);
       const caption = el("div", "hero-caption");
       caption.append(el("strong", "", system), el("span", "", outcome));
