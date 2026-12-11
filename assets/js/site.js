@@ -8,8 +8,9 @@ const media_overrides = {
   "real_cube_swap_E3_x10.mp4": { file: "real_cube_swap_fullview_sdr_x8.mp4", speed: "8×", width: 720, height: 960 }
 };
 
-const molmoSizes = {
-  "molmo_close_dresser.mp4": {width: 624, height: 352},
+const clipSizes = {
+  "gallery_object_os0_regharness.mp4": {width: 800, height: 512},
+  "molmo_open_cabinet.mp4": {width: 624, height: 352},
   "molmo_pick_bell.mp4": {width: 624, height: 352},
   "molmo_spanner_bowl.mp4": {width: 624, height: 352}
 };
@@ -114,15 +115,28 @@ function cell(number, code, legend) {
 
 function syncComparison(videos, badges) {
   let visible = false;
+  let holdTimer = null;
+  const active = () => visible && !document.hidden && !motion.matches;
+  const bothEnded = () => videos.every(video => video.ended);
   function update() {
     badges.forEach((badge, i) => { badge.hidden = !motion.matches && !videos[i].ended; });
-    if (motion.matches || !visible || document.hidden) {
+    if (!active() || !bothEnded()) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+    if (!active()) {
       videos.forEach(video => video.pause());
       return;
     }
-    if (videos.every(video => video.ended)) {
-      videos.forEach(video => { video.currentTime = 0; });
-      badges.forEach(badge => { badge.hidden = true; });
+    if (bothEnded()) {
+      if (holdTimer === null) holdTimer = setTimeout(() => {
+        holdTimer = null;
+        const box = ui("hero").getBoundingClientRect();
+        if (!active() || !bothEnded() || box.bottom <= 0 || box.top >= innerHeight) return;
+        videos.forEach(video => { video.currentTime = 0; });
+        update();
+      }, 3000);
+      return;
     }
     if (videos.some(video => !video.ended && video.readyState < 3)) {
       videos.forEach(video => video.pause());
@@ -135,38 +149,44 @@ function syncComparison(videos, badges) {
     }
   }
   for (const video of videos) {
-    for (const event of ["canplay", "waiting", "ended"]) video.addEventListener(event, update);
+    for (const event of ["canplay", "waiting", "ended", "seeked"]) video.addEventListener(event, update);
   }
   new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+    visible = entry.isIntersecting && entry.intersectionRatio > 0;
     update();
-  }).observe(ui("hero"));
+  }, {threshold: [0, 0.01]}).observe(ui("hero"));
   motion.addEventListener("change", update);
   document.addEventListener("visibilitychange", update);
   update();
 }
 
 function showHero(data) {
+  const ratios = [];
   for (const item of data.hero_reel) {
     const panel = el("figure", "reel-panel");
     const video = videoFor(item.file, item.task + " · " + item.caption);
-    const size = molmoSizes[item.file] || Object.values(media_overrides).find(clip => clip.file === item.file);
-    if (size) panel.style.setProperty("--clip-ratio", size.width / size.height);
-    video.addEventListener("loadedmetadata", () => {
-      panel.style.setProperty("--clip-ratio", video.videoWidth / video.videoHeight);
-    });
+    const size = clipSizes[item.file] || Object.values(media_overrides).find(clip => clip.file === item.file);
+    const ratio = size.width / size.height;
+    ratios.push(ratio);
+    panel.style.setProperty("--clip-ratio", ratio);
     const caption = el("figcaption");
     caption.append(el("strong", "", item.label), el("span", "", item.task), el("small", "", item.caption));
     panel.append(video, caption);
     ui("reel").append(panel);
   }
+  ui("reel").style.setProperty("--real-ratio", ratios[0]);
+  ui("reel").style.setProperty("--right-height-factor", 1 / ratios[1] + 1 / ratios[2]);
   const trial = data.hero_trial;
   const videos = [];
   const badges = [];
   for (const [key, system] of [["rats", "RATs"], ["regharness", "RegHarness"]]) {
     const clip = el("div", "hero-clip");
     const frame = el("div", "compare-frame");
-    const badge = el("span", "end-badge", trial[key].caption);
+    const solved = trial[key].solved;
+    const badge = el("span", "end-badge " + (solved ? "solved" : "unsolved"));
+    const mark = el("span", "", solved ? "✓" : "✕");
+    mark.setAttribute("aria-hidden", "true");
+    badge.append(mark, " " + trial[key].caption);
     const video = videoFor(trial[key].file, system + " · " + trial.task + " · " + trial[key].caption, true);
     frame.append(video, badge);
     const caption = el("div", "hero-caption");
@@ -177,8 +197,20 @@ function showHero(data) {
     badges.push(badge);
   }
   syncComparison(videos, badges);
-  for (const entry of trial.regharness.ledger) {
+  const ledger = trial.regharness.ledger;
+  for (const entry of ledger) {
     ui("ledger").append(cell(entry.slice(0, -1), entry.slice(-1), data.walkthrough.cell_legend));
+  }
+  const commits = ledger.filter(entry => entry.endsWith("c")).length;
+  const retries = ledger.filter(entry => entry.endsWith("r")).length;
+  ui("ledger-summary").textContent = commits + (commits === 1 ? " step" : " steps") + " committed" +
+    (retries ? " · " + retries + (retries === 1 ? " retry" : " retries") : "");
+  for (const code of ["c", "r"]) {
+    const item = el("span");
+    const swatch = el("span", "step-cell " + code);
+    swatch.setAttribute("aria-hidden", "true");
+    item.append(swatch, data.walkthrough.cell_legend[code]);
+    ui("ledger-legend").append(item);
   }
   ui("task").textContent = trial.suite + " · “" + trial.task + "”";
 }
@@ -337,12 +369,12 @@ function realClip(item, gallery) {
   if (!gallery) caption.append(el("strong", "", item.task));
   caption.append(speed);
   function label(text) {
-    speed.textContent = gallery ? text : text.replace(" · successful run", "");
+    speed.textContent = text;
   }
   label(change ? item.caption.replace(/\d+×/, change.speed) : item.caption);
   const video = videoFor(change ? change.file : item.file, item.task + " · " + speed.textContent);
   if (gallery) {
-    const size = molmoSizes[item.file];
+    const size = clipSizes[item.file];
     video.style.aspectRatio = size ? "auto " + size.width + " / " + size.height : "auto 16 / 9";
   }
   if (change) {
@@ -405,9 +437,16 @@ function showGallery(items) {
   gallery.addEventListener("scroll", edges, {passive: true});
   new ResizeObserver(edges).observe(gallery);
   const labels = {libero: "LIBERO-PRO", molmo: "MolmoSpaces", real: "Real robot"};
+  const notes = {
+    all: "Pairs show RATs on the left and RegHarness on the right, from the same initial state. Single clips are RegHarness runs. Scroll sideways for more.",
+    libero: "RATs on the left, RegHarness on the right, from the same initial state. Scroll sideways for more.",
+    molmo: "Solved RegHarness trials in MolmoSpaces. Scroll sideways for more.",
+    real: "RegHarness on the Kinova Gen3 arm, sped up as marked. Scroll sideways for more."
+  };
   const sets = [...new Set(clips.map(item => item.set))];
   const filters = [["all", "All"], ...sets.map(set => [set, labels[set] ?? set])];
   switchGroup(ui("filters"), filters, "all", key => {
+    ui("gallery-note").textContent = notes[key];
     for (const tile of tiles) tile.hidden = key !== "all" && tile.dataset.set !== key;
     gallery.scrollLeft = 0;
     edges();

@@ -575,9 +575,9 @@
       "set": "molmo",
       "kind": "single",
       "tag": "MolmoSpaces",
-      "task": "Close the dark wood dresser with drawers",
-      "file": "molmo_close_dresser.mp4",
-      "caption": "complete"
+      "task": "Open the cabinet",
+      "file": "molmo_open_cabinet.mp4",
+      "caption": "RegHarness · solved on plan 1"
     },
     {
       "set": "molmo",
@@ -585,7 +585,7 @@
       "tag": "MolmoSpaces",
       "task": "Pick up the smooth golden bell with knob",
       "file": "molmo_pick_bell.mp4",
-      "caption": "complete"
+      "caption": "RegHarness · solved on plan 1"
     },
     {
       "set": "molmo",
@@ -593,7 +593,7 @@
       "tag": "MolmoSpaces",
       "task": "Pick up the spanner and place it in or on the white bowl blue",
       "file": "molmo_spanner_bowl.mp4",
-      "caption": "complete"
+      "caption": "RegHarness · solved on plan 1"
     }
   ],
   "bibtex": "@article{regharness2026,\n  title   = {RegHarness: Regulating What Code-as-Policy Agents Keep from Steps to Skills},\n  author  = {Liu, Shengming and Gao, Yunyi and Wang, Xinyi and Sun, Jianyong and Wang, Shuai and Deng, Yi and Li, Chenye and Zhou, Mingcai and Goh, Sim Kuan},\n  journal = {arXiv preprint arXiv:2611.33739},\n  year    = {2026}\n}",
@@ -602,13 +602,13 @@
       "label": "Kinova Gen3 · real robot",
       "task": "Put a ketchup bottle in a basket",
       "file": "real_ketchup_basket_fullview_sdr_x4.mp4",
-      "caption": "4×"
+      "caption": "RegHarness · successful run · 4× speed"
     },
     {
       "label": "MolmoSpaces",
-      "task": "Pick up the spanner and place it in or on the white bowl blue",
-      "file": "molmo_spanner_bowl.mp4",
-      "caption": "complete"
+      "task": "Open the cabinet",
+      "file": "molmo_open_cabinet.mp4",
+      "caption": "RegHarness · solved on plan 1"
     },
     {
       "label": "LIBERO-PRO",
