@@ -71,18 +71,18 @@ motion.addEventListener("change", () => {
   }
 });
 
-function videoFor(file, description, paired = false) {
+function videoFor(file, description, stageClip = false) {
   const video = el("video");
   video.muted = true;
   video.defaultMuted = true;
-  video.loop = !paired;
+  video.loop = !stageClip;
   video.playsInline = true;
-  video.preload = "metadata";
+  video.preload = stageClip ? "auto" : "metadata";
   video.controls = motion.matches;
   video.poster = "assets/media/" + file.replace(/\.mp4$/, ".jpg");
   video.src = "assets/media/" + file;
   video.setAttribute("aria-label", description);
-  if (!paired) videoObserver.observe(video);
+  if (!stageClip) videoObserver.observe(video);
   return video;
 }
 
@@ -113,98 +113,208 @@ function cell(number, code, legend) {
   return node;
 }
 
-function syncComparison(videos, badges) {
+function controlStage(container, videos, badges) {
+  const listeners = new AbortController();
+  const options = {signal: listeners.signal};
+  const started = new Set();
+  const stalled = new Set();
+  const heldBack = new Set();
   let visible = false;
-  let holdTimer = null;
-  const active = () => visible && !document.hidden && !motion.matches;
-  const bothEnded = () => videos.every(video => video.ended);
+  let timer = null;
+  const active = () => visible && !document.hidden && !motion.matches && !listeners.signal.aborted;
+  const allEnded = () => videos.every(video => video.ended);
+
+  function play(video) {
+    video.play().catch(error => {
+      if (error.name === "NotAllowedError") video.controls = true;
+    });
+  }
+  function cancelHold() {
+    clearTimeout(timer);
+    timer = null;
+  }
   function update() {
     badges.forEach((badge, i) => { badge.hidden = !motion.matches && !videos[i].ended; });
-    if (!active() || !bothEnded()) {
-      clearTimeout(holdTimer);
-      holdTimer = null;
-    }
     if (!active()) {
+      cancelHold();
+      stalled.clear();
+      heldBack.clear();
       videos.forEach(video => video.pause());
       return;
     }
-    if (bothEnded()) {
-      if (holdTimer === null) holdTimer = setTimeout(() => {
-        holdTimer = null;
-        const box = ui("hero").getBoundingClientRect();
-        if (!active() || !bothEnded() || box.bottom <= 0 || box.top >= innerHeight) return;
-        videos.forEach(video => { video.currentTime = 0; });
-        update();
-      }, 3000);
+    if (!allEnded()) {
+      cancelHold();
+      videos.filter(video => !video.ended && video.paused && !heldBack.has(video)).forEach(play);
       return;
     }
-    if (videos.some(video => !video.ended && video.readyState < 3)) {
-      videos.forEach(video => video.pause());
-      return;
-    }
+    if (timer !== null) return;
+    timer = setTimeout(() => {
+      timer = null;
+      const box = container.getBoundingClientRect();
+      if (!active() || !allEnded() || box.bottom <= 0 || box.top >= innerHeight) return;
+      started.clear();
+      videos.forEach(video => { video.currentTime = 0; });
+      update();
+    }, 3000);
+  }
+
+  function syncStall() {
+    if (!active()) return;
     for (const video of videos) {
-      if (!video.ended && video.paused) video.play().catch(error => {
-        if (error.name === "NotAllowedError") video.controls = true;
-      });
+      if (video.ended || stalled.has(video)) continue;
+      const ahead = [...stalled].some(other => video.currentTime - other.currentTime > 0.25);
+      if (ahead && !video.paused) {
+        heldBack.add(video);
+        video.pause();
+      } else if (!ahead && heldBack.delete(video)) {
+        play(video);
+      }
     }
   }
   for (const video of videos) {
-    for (const event of ["canplay", "waiting", "ended", "seeked"]) video.addEventListener(event, update);
+    video.addEventListener("waiting", () => {
+      if (active() && started.has(video) && !video.paused) stalled.add(video);
+      syncStall();
+    }, options);
+    video.addEventListener("timeupdate", syncStall, options);
+    video.addEventListener("playing", () => {
+      started.add(video);
+      stalled.delete(video);
+      syncStall();
+    }, options);
+    video.addEventListener("ended", () => {
+      stalled.delete(video);
+      syncStall();
+      update();
+    }, options);
   }
-  new IntersectionObserver(([entry]) => {
+  const observer = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting && entry.intersectionRatio > 0;
     update();
-  }, {threshold: [0, 0.01]}).observe(ui("hero"));
-  motion.addEventListener("change", update);
-  document.addEventListener("visibilitychange", update);
+  }, {threshold: [0, 0.01]});
+  observer.observe(container);
+  motion.addEventListener("change", update, options);
+  document.addEventListener("visibilitychange", update, options);
   update();
+  return () => {
+    listeners.abort();
+    observer.disconnect();
+    cancelHold();
+    for (const video of videos) {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }
+  };
 }
 
 function showHero(data) {
-  const ratios = [];
-  for (const item of data.hero_reel) {
+  const reel = ui("reel");
+  const ratios = data.hero_reel.map(item => {
+    const size = clipSizes[item.file];
+    return size ? size.width / size.height : 25 / 16;
+  });
+  function setRowRatio() {
+    reel.style.setProperty("--ratio-sum", ratios.reduce((sum, ratio) => sum + ratio, 0));
+  }
+  setRowRatio();
+  reel.style.setProperty("--row-gaps", Math.max(0, ratios.length - 1) * 16 + "px");
+  for (const [index, item] of data.hero_reel.entries()) {
     const panel = el("figure", "reel-panel");
     const video = videoFor(item.file, item.task + " · " + item.caption);
-    const size = clipSizes[item.file] || Object.values(media_overrides).find(clip => clip.file === item.file);
-    const ratio = size.width / size.height;
-    ratios.push(ratio);
-    panel.style.setProperty("--clip-ratio", ratio);
+    panel.style.setProperty("--clip-ratio", ratios[index]);
+    if (!clipSizes[item.file]) video.addEventListener("loadedmetadata", () => {
+      if (!video.videoHeight) return;
+      ratios[index] = video.videoWidth / video.videoHeight;
+      panel.style.setProperty("--clip-ratio", ratios[index]);
+      setRowRatio();
+    }, {once: true});
     const caption = el("figcaption");
     caption.append(el("strong", "", item.label), el("span", "", item.task), el("small", "", item.caption));
     panel.append(video, caption);
-    ui("reel").append(panel);
+    reel.append(panel);
   }
-  ui("reel").style.setProperty("--real-ratio", ratios[0]);
-  ui("reel").style.setProperty("--right-height-factor", 1 / ratios[1] + 1 / ratios[2]);
-  const trial = data.hero_trial;
-  const videos = [];
-  const badges = [];
-  for (const [key, system] of [["rats", "RATs"], ["regharness", "RegHarness"]]) {
-    const clip = el("div", "hero-clip");
-    const frame = el("div", "compare-frame");
-    const solved = trial[key].solved;
-    const badge = el("span", "end-badge " + (solved ? "solved" : "unsolved"));
-    const mark = el("span", "", solved ? "✓" : "✕");
-    mark.setAttribute("aria-hidden", "true");
-    badge.append(mark, " " + trial[key].caption);
-    const video = videoFor(trial[key].file, system + " · " + trial.task + " · " + trial[key].caption, true);
-    frame.append(video, badge);
-    const caption = el("div", "hero-caption");
-    caption.append(el("strong", "", system), el("span", "", trial[key].caption));
-    clip.append(frame, caption);
-    ui("hero").append(clip);
-    videos.push(video);
-    badges.push(badge);
-  }
-  syncComparison(videos, badges);
-  const ledger = trial.regharness.ledger;
+}
+
+function renderLedger(ledger, legend) {
+  ui("ledger-row").hidden = !ledger;
+  ui("ledger").replaceChildren();
+  if (!ledger) return;
   for (const entry of ledger) {
-    ui("ledger").append(cell(entry.slice(0, -1), entry.slice(-1), data.walkthrough.cell_legend));
+    ui("ledger").append(cell(entry.slice(0, -1), entry.slice(-1), legend));
   }
   const commits = ledger.filter(entry => entry.endsWith("c")).length;
   const retries = ledger.filter(entry => entry.endsWith("r")).length;
   ui("ledger-summary").textContent = commits + (commits === 1 ? " step" : " steps") + " committed" +
     (retries ? " · " + retries + (retries === 1 ? " retry" : " retries") : "");
+}
+
+function showStage(data) {
+  const stage = ui("hero");
+  const buttons = new Map();
+  let release;
+  function select(item) {
+    if (release) release();
+    stage.replaceChildren();
+    const pair = item.kind === "pair";
+    const videos = [];
+    const badges = [];
+    for (const take of pair ? [item.rats, item.regharness] : [item]) {
+      const split = take.caption.indexOf(" · ");
+      const system = take.caption.slice(0, split);
+      const outcome = take.caption.slice(split + 3);
+      const clip = el("div", "hero-clip");
+      const frame = el("div", "compare-frame");
+      const solved = pair ? take.solved : true;
+      const badge = el("span", "end-badge " + (solved ? "solved" : "unsolved"));
+      const mark = el("span", "", solved ? "✓" : "✕");
+      mark.setAttribute("aria-hidden", "true");
+      badge.append(mark, " " + outcome);
+      const video = videoFor(take.file, item.task + " · " + take.caption, true);
+      const size = clipSizes[take.file];
+      video.style.aspectRatio = "auto " + (size ? size.width + " / " + size.height : "25 / 16");
+      frame.append(video, badge);
+      const caption = el("div", "hero-caption");
+      caption.append(el("strong", "", system), el("span", "", outcome));
+      clip.append(frame, caption);
+      stage.append(clip);
+      videos.push(video);
+      badges.push(badge);
+    }
+    for (const [trial, button] of buttons) button.setAttribute("aria-pressed", String(trial === item));
+    ui("pair-note").hidden = !pair;
+    ui("task").textContent = item.tag + " · “" + item.task + "”";
+    renderLedger(item.regharness?.ledger, data.walkthrough.cell_legend);
+    release = controlStage(stage, videos, badges);
+  }
+
+  const first = {...data.hero_trial, tag: data.hero_trial.suite, kind: "pair"};
+  const pairs = [first, ...data.gallery.filter(item => item.set === "libero")];
+  const singles = data.gallery.filter(item => item.set === "molmo");
+  for (const [heading, items] of [
+    ["LIBERO-PRO · RATs and RegHarness from the same initial state", pairs],
+    ["MolmoSpaces · RegHarness", singles]
+  ]) {
+    const group = el("div", "trial-group");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", heading);
+    group.append(el("h3", "", heading));
+    for (const item of items) {
+      const button = el("button", "trial-choice");
+      button.type = "button";
+      button.title = item.task;
+      button.setAttribute("aria-label", item.task);
+      const poster = el("img");
+      poster.src = "assets/media/" + (item.regharness || item).file.replace(/\.mp4$/, ".jpg");
+      poster.loading = "lazy";
+      poster.alt = "";
+      button.append(poster, el("span", "", item.task));
+      button.addEventListener("click", () => select(item));
+      buttons.set(item, button);
+      group.append(button);
+    }
+    ui("selector").append(group);
+  }
   for (const code of ["c", "r"]) {
     const item = el("span");
     const swatch = el("span", "step-cell " + code);
@@ -212,7 +322,7 @@ function showHero(data) {
     item.append(swatch, data.walkthrough.cell_legend[code]);
     ui("ledger-legend").append(item);
   }
-  ui("task").textContent = trial.suite + " · “" + trial.task + "”";
+  select(first);
 }
 
 function showHeadline(items) {
@@ -361,22 +471,18 @@ function showResults(data) {
     ({values: [row.task, row.rats, row.regharness], highlight: row.total})));
 }
 
-function realClip(item, gallery) {
-  const wrapper = el("div", gallery ? "" : "real-clip");
-  const change = gallery ? null : media_overrides[item.file];
-  const caption = el("div", gallery ? "clip-caption" : "real-caption");
+function realClip(item) {
+  const wrapper = el("div", "real-clip");
+  const change = media_overrides[item.file];
+  const caption = el("div", "real-caption");
   const speed = el("span");
-  if (!gallery) caption.append(el("strong", "", item.task));
+  caption.append(el("strong", "", item.task));
   caption.append(speed);
   function label(text) {
     speed.textContent = text;
   }
   label(change ? item.caption.replace(/\d+×/, change.speed) : item.caption);
   const video = videoFor(change ? change.file : item.file, item.task + " · " + speed.textContent);
-  if (gallery) {
-    const size = clipSizes[item.file];
-    video.style.aspectRatio = size ? "auto " + size.width + " / " + size.height : "auto 16 / 9";
-  }
   if (change) {
     video.style.aspectRatio = change.width + " / " + change.height;
     video.addEventListener("error", () => {
@@ -392,65 +498,6 @@ function realClip(item, gallery) {
   }
   wrapper.append(video, caption);
   return wrapper;
-}
-
-function galleryTile(item) {
-  const tile = el("article", "tile lift");
-  tile.dataset.set = item.set;
-  if (item.kind === "pair") {
-    const pair = el("div", "video-pair");
-    for (const clip of [item.rats, item.regharness]) {
-      const block = el("div");
-      block.append(videoFor(clip.file, item.task + " · " + clip.caption), el("div", "clip-caption", clip.caption));
-      pair.append(block);
-    }
-    tile.append(pair);
-  } else {
-    tile.append(realClip(item, true));
-  }
-  const copy = el("div", "tile-copy");
-  copy.append(el("div", "tile-tag", item.tag), el("div", "tile-task", item.task));
-  tile.append(copy);
-  return tile;
-}
-
-function showGallery(items) {
-  const gallery = ui("gallery");
-  const clips = items.filter(item => item.kind === "pair" || item.kind === "single");
-  const tiles = clips.map(galleryTile);
-  gallery.append(...tiles);
-  ui("real-clips").append(...items.filter(item => item.kind === "single" && item.set === "real").map(item => realClip(item, false)));
-  const previous = ui("previous-clip");
-  const next = ui("next-clip");
-  function edges() {
-    previous.disabled = gallery.scrollLeft < 2;
-    next.disabled = gallery.scrollLeft + gallery.clientWidth >= gallery.scrollWidth - 2;
-  }
-  function scroll(direction) {
-    const left = gallery.getBoundingClientRect().left;
-    const offsets = tiles.filter(tile => !tile.hidden).map(tile => tile.getBoundingClientRect().left - left);
-    const distance = direction > 0 ? offsets.find(x => x > 2) : offsets.reverse().find(x => x < -2);
-    if (distance !== undefined) gallery.scrollBy({left: distance, behavior: motion.matches ? "instant" : "smooth"});
-  }
-  previous.onclick = () => scroll(-1);
-  next.onclick = () => scroll(1);
-  gallery.addEventListener("scroll", edges, {passive: true});
-  new ResizeObserver(edges).observe(gallery);
-  const labels = {libero: "LIBERO-PRO", molmo: "MolmoSpaces", real: "Real robot"};
-  const notes = {
-    all: "Pairs show RATs on the left and RegHarness on the right, from the same initial state. Single clips are RegHarness runs. Scroll sideways for more.",
-    libero: "RATs on the left, RegHarness on the right, from the same initial state. Scroll sideways for more.",
-    molmo: "Solved RegHarness trials in MolmoSpaces. Scroll sideways for more.",
-    real: "RegHarness on the Kinova Gen3 arm, sped up as marked. Scroll sideways for more."
-  };
-  const sets = [...new Set(clips.map(item => item.set))];
-  const filters = [["all", "All"], ...sets.map(set => [set, labels[set] ?? set])];
-  switchGroup(ui("filters"), filters, "all", key => {
-    ui("gallery-note").textContent = notes[key];
-    for (const tile of tiles) tile.hidden = key !== "all" && tile.dataset.set !== key;
-    gallery.scrollLeft = 0;
-    edges();
-  });
 }
 
 function enableCopy(text) {
@@ -480,7 +527,8 @@ async function init() {
     showHeadline(data.headline);
     walkThrough(data.walkthrough);
     showResults(data);
-    showGallery(data.gallery);
+    showStage(data);
+    ui("real-clips").append(...data.gallery.filter(item => item.set === "real").map(realClip));
     enableCopy(data.bibtex);
   } catch {
     ui("error").textContent = "The project data could not be loaded. Please reload the page.";

@@ -470,13 +470,13 @@
       "attempts": 6,
       "solved": false,
       "clip_shows": "attempt 6 of 6",
-      "caption": "attempt 6 of 6 · not solved",
+      "caption": "RATs · not solved in 6 attempts",
       "file": "compare_milk_rats.mp4"
     },
     "regharness": {
       "plans": 1,
       "solved": true,
-      "caption": "plan 1 · task check passes",
+      "caption": "RegHarness · solved on plan 1",
       "ledger": [
         "1r",
         "1c",
@@ -498,11 +498,25 @@
       "task": "Pick the akita black bowl not between the plate and the ramekin and place it on the plate",
       "rats": {
         "file": "gallery_spatial_st0_rats.mp4",
-        "caption": "RATs · not solved in 6 attempts"
+        "caption": "RATs · not solved in 6 attempts",
+        "solved": false
       },
       "regharness": {
         "file": "gallery_spatial_st0_regharness.mp4",
-        "caption": "RegHarness · solved on plan 1"
+        "caption": "RegHarness · solved on plan 1",
+        "solved": true,
+        "ledger": [
+          "1r",
+          "1c",
+          "2c",
+          "3c",
+          "4c",
+          "5c",
+          "6c",
+          "7c",
+          "8c",
+          "9c"
+        ]
       }
     },
     {
@@ -512,11 +526,24 @@
       "task": "Pick the alphabet soup and place it in the basket",
       "rats": {
         "file": "gallery_object_os0_rats.mp4",
-        "caption": "RATs · not solved in 6 attempts"
+        "caption": "RATs · not solved in 6 attempts",
+        "solved": false
       },
       "regharness": {
         "file": "gallery_object_os0_regharness.mp4",
-        "caption": "RegHarness · solved on plan 1"
+        "caption": "RegHarness · solved on plan 1",
+        "solved": true,
+        "ledger": [
+          "1c",
+          "2r",
+          "2c",
+          "3c",
+          "4c",
+          "5c",
+          "6c",
+          "7c",
+          "8c"
+        ]
       }
     },
     {
@@ -526,11 +553,22 @@
       "task": "Put the wine bottle in the bowl",
       "rats": {
         "file": "gallery_goal_gt2_rats.mp4",
-        "caption": "RATs · solved on attempt 4"
+        "caption": "RATs · solved on attempt 4",
+        "solved": true
       },
       "regharness": {
         "file": "gallery_goal_gt2_regharness.mp4",
-        "caption": "RegHarness · solved on plan 1"
+        "caption": "RegHarness · solved on plan 1",
+        "solved": true,
+        "ledger": [
+          "1r",
+          "1c",
+          "2c",
+          "3c",
+          "4c",
+          "5c",
+          "6c"
+        ]
       }
     },
     {
@@ -564,11 +602,23 @@
       "task": "Pick the akita black bowl from table center and place it on the plate",
       "rats": {
         "file": "hero_ss2_rats.mp4",
-        "caption": "RATs · not solved in 6 attempts"
+        "caption": "RATs · not solved in 6 attempts",
+        "solved": false
       },
       "regharness": {
         "file": "hero_ss2_regharness.mp4",
-        "caption": "RegHarness · solved on plan 1"
+        "caption": "RegHarness · solved on plan 1",
+        "solved": true,
+        "ledger": [
+          "1c",
+          "2c",
+          "3c",
+          "4c",
+          "5r",
+          "5c",
+          "6c",
+          "7c"
+        ]
       }
     },
     {
@@ -598,12 +648,6 @@
   ],
   "bibtex": "@article{regharness2026,\n  title   = {RegHarness: Regulating What Code-as-Policy Agents Keep from Steps to Skills},\n  author  = {Liu, Shengming and Gao, Yunyi and Wang, Xinyi and Sun, Jianyong and Wang, Shuai and Deng, Yi and Li, Chenye and Zhou, Mingcai and Goh, Sim Kuan},\n  journal = {arXiv preprint arXiv:2611.33739},\n  year    = {2026}\n}",
   "hero_reel": [
-    {
-      "label": "Kinova Gen3 · real robot",
-      "task": "Put a ketchup bottle in a basket",
-      "file": "real_ketchup_basket_fullview_sdr_x4.mp4",
-      "caption": "RegHarness · successful run · 4× speed"
-    },
     {
       "label": "MolmoSpaces",
       "task": "Open the cabinet",
