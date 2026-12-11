@@ -26,7 +26,7 @@ Keep the steps that pass. Carry forward the skills that earn it.
 
 Code-as-Policy agents write a program, watch it run, and try again. RegHarness is a two-level harness around the RATs agent team that governs what survives each try: which steps persist inside a trial, and which code changes carry into the next run. The scene is reset and the committed steps are replayed before a new step is tried. Tested switches are enabled by the authors and the version is frozen for the next run.
 
-[Project page](https://ait2309078-cloud.github.io/RegHarness/) · Code (coming soon)
+[Project page](https://regharness.github.io/) · Code (coming soon)
 
 ## BibTeX
 
